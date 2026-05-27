@@ -129,7 +129,15 @@ function saveData(data) {
 
 export default function App() {
   const [data, setData] = useState(() => loadData());
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
+  const [showSidebar, setShowSidebar] = useState(false);
   const [currentUser, setCurrentUser] = useState(null);
+
+  useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
   const [view, setView] = useState("home");
   const [activeCommunityId, setActiveCommunityId] = useState(null);
   const [activeClusterId, setActiveClusterId] = useState(null);
@@ -200,21 +208,26 @@ export default function App() {
   const NavBar = () => (
     <div style={s.nav}>
       <div style={s.navInner}>
-        <div style={s.logo} onClick={() => setView("home")}>
+        <div style={s.logo} onClick={() => { setView("home"); setShowSidebar(false); }}>
           <span style={s.logoIcon}>◈</span>
-          <span style={s.logoText}>Personality Disorder Underground</span>
+          <span style={s.logoText}>{isMobile ? "PD Underground" : "Personality Disorder Underground"}</span>
         </div>
         <div style={s.navUser}>
+          {isMobile && (
+            <button style={{ ...s.btnOutline, padding: "6px 10px" }} onClick={() => setShowSidebar(v => !v)}>
+              ☰ Communities
+            </button>
+          )}
           {currentUser ? (
             <>
-              <span style={s.usernameLabel}>u/{currentUser.username}</span>
-              <button style={s.btnOrange} onClick={() => { setView("newpost"); setError(""); }}>+ New Post</button>
-              <button style={s.btnGhost} onClick={() => { setCurrentUser(null); setView("home"); }}>Log out</button>
+              {!isMobile && <span style={s.usernameLabel}>u/{currentUser.username}</span>}
+              <button style={s.btnOrange} onClick={() => { setView("newpost"); setError(""); setShowSidebar(false); }}>+ Post</button>
+              <button style={s.btnGhost} onClick={() => { setCurrentUser(null); setView("home"); }}>Out</button>
             </>
           ) : (
             <>
-              <button style={s.btnOutline} onClick={() => { setView("login"); setError(""); }}>Log in</button>
-              <button style={s.btnOrange} onClick={() => { setView("register"); setError(""); }}>Sign up</button>
+              <button style={s.btnOutline} onClick={() => { setView("login"); setError(""); setShowSidebar(false); }}>Log in</button>
+              <button style={s.btnOrange} onClick={() => { setView("register"); setError(""); setShowSidebar(false); }}>Sign up</button>
             </>
           )}
         </div>
@@ -432,7 +445,38 @@ export default function App() {
   return (
     <div style={s.page}><NavBar />
       <div style={s.main}>
-        <div style={s.homeLayout}>
+        <div style={{ ...s.homeLayout, flexDirection: isMobile ? "column" : "row" }}>
+          {isMobile && showSidebar && (
+            <div style={s.sideCol}>
+              <div style={s.sideBox}>
+                <div style={s.sideTitle}>Universal Communities</div>
+                {UNIVERSAL_COMMUNITIES.map(c => (
+                  <div key={c.id} style={s.catItem} onClick={() => { setActiveCommunityId(c.id); setView("community"); setShowSidebar(false); }}>
+                    <span style={s.catItemIcon}>{c.icon}</span>
+                    <div><div style={s.catItemName}>{c.name}</div><div style={s.catItemDesc}>{c.desc}</div></div>
+                  </div>
+                ))}
+              </div>
+              {CLUSTERS.map(cl => (
+                <div key={cl.id} style={{ ...s.sideBox, borderLeft: `3px solid ${cl.color}` }}>
+                  <div style={s.sideTitle}>
+                    <span style={{ color: cl.color }}>{cl.label}</span>
+                    <span style={{ color: "#818384", fontWeight: 400, fontSize: 12, marginLeft: 6 }}>{cl.subtitle}</span>
+                    <span style={{ ...s.link, float: "right", fontSize: 12 }} onClick={() => { setActiveClusterId(cl.id); setView("cluster"); setShowSidebar(false); }}>View all →</span>
+                  </div>
+                  {cl.diagnoses.map(d => {
+                    const commId = `${cl.id}_${d.id}`;
+                    return (
+                      <div key={commId} style={s.catItem} onClick={() => { setActiveCommunityId(commId); setView("community"); setShowSidebar(false); }}>
+                        <span style={s.catItemIcon}>{d.icon}</span>
+                        <div><div style={s.catItemName}>{d.name}</div><div style={s.catItemDesc}>General discussion</div></div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          )}
           <div style={s.feedCol}>
             <div style={s.sortBar}>
               <span style={s.feedLabel}>All Posts</span>
@@ -443,6 +487,7 @@ export default function App() {
             </div>
             {allSortedPosts.map(p => <PostCard key={p.id} post={p} />)}
           </div>
+          {!isMobile && (
           <div style={s.sideCol}>
             <div style={s.sideBox}>
               <div style={s.sideTitle}>Universal Communities</div>
@@ -484,6 +529,7 @@ export default function App() {
               {!currentUser && <button style={{ ...s.btnPrimary, marginTop: 12, width: "100%" }} onClick={() => { setView("register"); setError(""); }}>Join the community</button>}
             </div>
           </div>
+          )}
         </div>
       </div>
     </div>
